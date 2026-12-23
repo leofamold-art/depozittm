@@ -40,8 +40,9 @@ Set the environment variable `ALLOWED_IPS` to allow only specific addresses. Sep
 ALLOWED_IPS=203.0.113.10, 198.51.100.0/24, 2001:db8::/48
 ```
 
-- Other addresses get a 403 page showing their IP, including on `/login`. The password is still required for allowed addresses.
-- If the variable is not set, there is no IP restriction.
+- Any variable named `ALLOWED_IPS_<PLACE>` (for example `ALLOWED_IPS_SKLAD`) is added to the same list, so each location can have its own variable.
+- Other addresses get a 403 page showing their IP, including on `/login`. Allowed addresses open the dashboard without a password.
+- If none of these variables are set, there is no IP restriction and the password is required.
 - Invalid entries are skipped and logged. If every entry is invalid, access is closed for everyone.
 - On Vercel, set it in Project Settings -> Environment Variables (Production), then redeploy.
 - When testing locally, add `127.0.0.1` and `::1`.

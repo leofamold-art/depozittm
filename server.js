@@ -12,7 +12,7 @@ const SESSION_COOKIE = 'dash_auth';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 // На Vercel файл подключается как модуль, локально запускается напрямую.
 const ON_VERCEL = Boolean(process.env.VERCEL) || require.main !== module;
-const IP_ALLOWLIST = parseIpAllowlist(process.env.ALLOWED_IPS);
+const IP_ALLOWLIST = parseIpAllowlist(readAllowedIps(process.env));
 const MIME = {
     '.html': 'text/html',
     '.css': 'text/css',
@@ -36,6 +36,14 @@ function sendText(res, statusCode, text) {
     setSecurityHeaders(res);
     res.writeHead(statusCode, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(text);
+}
+
+// Складывает ALLOWED_IPS и все ALLOWED_IPS_<МЕСТО>, например ALLOWED_IPS_SKLAD.
+function readAllowedIps(env) {
+    return Object.keys(env)
+        .filter((key) => key === 'ALLOWED_IPS' || key.startsWith('ALLOWED_IPS_'))
+        .map((key) => env[key])
+        .join(',');
 }
 
 // ALLOWED_IPS: IP и подсети CIDR через запятую или пробел.
@@ -268,6 +276,8 @@ function createSessionToken() {
 }
 
 function isLoggedIn(req) {
+    // Доступ уже ограничен по IP, пароль не нужен. Без ALLOWED_IPS пароль снова обязателен.
+    if (IP_ALLOWLIST) return true;
     const cookies = parseCookies(req);
     return verifySessionToken(cookies[SESSION_COOKIE]);
 }
@@ -312,6 +322,11 @@ function handler(req, res) {
     const host = typeof req.headers.host === 'string' ? req.headers.host : 'localhost';
     const url = new URL(req.url || '/', `http://${host}`);
     const pathname = url.pathname || '/';
+
+    if (IP_ALLOWLIST && (pathname === '/login' || pathname === '/logout')) {
+        redirect(res, 302, '/');
+        return;
+    }
 
     if (req.method === 'GET' && pathname === '/login') {
         const hasError = url.searchParams.get('e') === '1';
