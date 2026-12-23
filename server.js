@@ -1,6 +1,7 @@
 const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
+const net = require('net');
 const path = require('path');
 
 const PORT = 8080;
@@ -9,6 +10,9 @@ const PASSWORD = process.env.DASH_PASSWORD || '1181';
 const SESSION_SECRET = process.env.DASH_SESSION_SECRET || PASSWORD;
 const SESSION_COOKIE = 'dash_auth';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
+// На Vercel файл подключается как модуль, локально запускается напрямую.
+const ON_VERCEL = Boolean(process.env.VERCEL) || require.main !== module;
+const IP_ALLOWLIST = parseIpAllowlist(process.env.ALLOWED_IPS);
 const MIME = {
     '.html': 'text/html',
     '.css': 'text/css',
@@ -32,6 +36,42 @@ function sendText(res, statusCode, text) {
     setSecurityHeaders(res);
     res.writeHead(statusCode, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(text);
+}
+
+// ALLOWED_IPS: IP и подсети CIDR через запятую или пробел.
+// Не задана - ограничения нет (null). Задана с ошибками - неверные записи не дают доступа.
+function parseIpAllowlist(value) {
+    const entries = (value || '').split(/[\s,;]+/).filter(Boolean);
+    if (entries.length === 0) return null;
+
+    const list = new net.BlockList();
+    for (const entry of entries) {
+        const [ip, prefix, ...rest] = entry.split('/');
+        const version = net.isIP(ip);
+        const maxPrefix = version === 6 ? 128 : 32;
+        const prefixOk = prefix === undefined || (/^\d{1,3}$/.test(prefix) && Number(prefix) <= maxPrefix);
+        if (!version || !prefixOk || rest.length > 0) {
+            console.error(`ALLOWED_IPS: неверная запись пропущена: ${entry}`);
+            continue;
+        }
+        list.addSubnet(ip, prefix === undefined ? maxPrefix : Number(prefix), `ipv${version}`);
+    }
+    return list;
+}
+
+function getClientIp(req) {
+    // Эти заголовки выставляет сам Vercel. Локально им верить нельзя, берем адрес соединения.
+    const raw = ON_VERCEL
+        ? req.headers['x-vercel-forwarded-for'] || req.headers['x-real-ip']
+        : req.socket.remoteAddress;
+    const ip = String(raw || '').split(',')[0].trim().replace(/^::ffff:(?=\d+\.)/i, '');
+    return net.isIP(ip) ? ip : '';
+}
+
+function isIpAllowed(ip) {
+    if (!IP_ALLOWLIST) return true;
+    if (!ip) return false;
+    return IP_ALLOWLIST.check(ip, `ipv${net.isIP(ip)}`);
 }
 
 function base64UrlEncode(buf) {
@@ -263,6 +303,12 @@ function resolveRequestPath(req) {
 }
 
 function handler(req, res) {
+    const clientIp = getClientIp(req);
+    if (!isIpAllowed(clientIp)) {
+        sendText(res, 403, `Доступ запрещён. Ваш IP: ${clientIp || 'не определён'}`);
+        return;
+    }
+
     const host = typeof req.headers.host === 'string' ? req.headers.host : 'localhost';
     const url = new URL(req.url || '/', `http://${host}`);
     const pathname = url.pathname || '/';

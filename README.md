@@ -32,6 +32,20 @@ The password can be changed with the environment variable:
 DASH_PASSWORD
 ```
 
+## IP Restriction
+
+Set the environment variable `ALLOWED_IPS` to allow only specific addresses. Separate IPs and CIDR subnets (IPv4 or IPv6) with commas or spaces:
+
+```text
+ALLOWED_IPS=203.0.113.10, 198.51.100.0/24, 2001:db8::/48
+```
+
+- Other addresses get a 403 page showing their IP, including on `/login`. The password is still required for allowed addresses.
+- If the variable is not set, there is no IP restriction.
+- Invalid entries are skipped and logged. If every entry is invalid, access is closed for everyone.
+- On Vercel, set it in Project Settings -> Environment Variables (Production), then redeploy.
+- When testing locally, add `127.0.0.1` and `::1`.
+
 ## Files
 
 - `server.js` - Node HTTP server, login, session cookie, and static file serving.
