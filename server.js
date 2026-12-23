@@ -243,6 +243,46 @@ function getLoginPageHtml(hasError) {
 </html>`;
 }
 
+function getForbiddenPageHtml(clientIp) {
+    return `<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Доступ запрещён</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #0d1520; color: #e0e6ed; }
+    .card { width: 100%; max-width: 440px; background: #1a2940; border: 1px solid #2a3f55; border-radius: 16px; padding: 40px 32px 32px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); text-align: center; }
+    .icon { width: 72px; height: 72px; margin: 0 auto 24px; border-radius: 50%; background: rgba(255,82,82,0.12); color: #ff6b6b; display: flex; align-items: center; justify-content: center; }
+    h1 { margin: 0 0 12px; font-size: 26px; font-weight: 700; color: #fff; }
+    p { margin: 0; font-size: 16px; line-height: 1.5; color: #a9b8c9; }
+    .ip { margin: 28px 0 20px; padding: 16px; background: #0d1520; border: 1px solid #2a3f55; border-radius: 12px; }
+    .label { display: block; margin-bottom: 6px; font-size: 14px; color: #a9b8c9; }
+    .value { font-family: Consolas, Menlo, monospace; font-size: 24px; font-weight: 600; color: #fff; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+    a { display: block; margin-top: 28px; padding: 12px; border-radius: 10px; background: #1976d2; color: #fff; font-size: 16px; font-weight: 600; text-decoration: none; }
+    a:hover { background: #1565c0; }
+    a:focus-visible { outline: 3px solid #90caf9; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="icon">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    </div>
+    <h1>Доступ запрещён</h1>
+    <p>Дашборд открывается только из разрешённых сетей.</p>
+    <div class="ip">
+      <span class="label">Ваш IP-адрес</span>
+      <span class="value">${clientIp || 'не определён'}</span>
+    </div>
+    <p>Нужен доступ? Отправьте этот адрес администратору.</p>
+    <a href="/">Проверить снова</a>
+  </main>
+</body>
+</html>`;
+}
+
 function readRequestBody(req, maxBytes) {
     return new Promise((resolve, reject) => {
         let total = 0;
@@ -315,7 +355,9 @@ function resolveRequestPath(req) {
 function handler(req, res) {
     const clientIp = getClientIp(req);
     if (!isIpAllowed(clientIp)) {
-        sendText(res, 403, `Доступ запрещён. Ваш IP: ${clientIp || 'не определён'}`);
+        setSecurityHeaders(res);
+        res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(getForbiddenPageHtml(clientIp));
         return;
     }
 
