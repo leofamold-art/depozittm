@@ -123,6 +123,13 @@ Values:
 - `Вводить наименование`: `Да` shows the product/name count for that person.
 - `Ошибки сборки`: optional number shown in the errors column.
 
+## Themes
+
+Cell `L1` of `Настройки` (next to "Тема оформления") selects the theme: `Вариант 1` … `Вариант 8`.
+Theme 8 ("линия плана") uses one scale per panel, so results above 100% stay comparable; the red line is the plan.
+
+To preview a theme on one screen without changing the sheet, add `?theme=8` to the address.
+
 ## Missing Settings Behavior
 
 If a person exists in `Дашборд` but does not exist in `Настройки`, the person is not shown in the tables.

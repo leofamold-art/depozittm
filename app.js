@@ -116,11 +116,17 @@ function fetchTheme() {
 }
 
 function themeFromName(name) {
-    // Берём первую цифру 1–7 из строки — устойчиво к опечаткам в слове
+    // Берём первую цифру 1–8 из строки — устойчиво к опечаткам в слове
     // ("Вариант", "Варинат", "Variant", "опт. 2" и т.п.).
-    var m = (name || '').toString().match(/[1-7]/);
+    var m = (name || '').toString().match(/[1-8]/);
     if (m) return 'theme-' + m[0];
     return 'theme-1';
+}
+
+// Просмотр темы без переключения таблицы: ?theme=8 в адресе действует только на этом экране.
+function themeFromUrl() {
+    var m = window.location.search.match(/[?&]theme=([1-8])(?:&|$)/);
+    return m ? 'theme-' + m[1] : null;
 }
 
 var currentTheme = null;
@@ -128,7 +134,7 @@ var currentTheme = null;
 function applyTheme(theme) {
     if (currentTheme === theme) return false;
     var body = document.body;
-    body.classList.remove('theme-1', 'theme-2', 'theme-3', 'theme-4', 'theme-5', 'theme-6', 'theme-7');
+    body.classList.remove('theme-1', 'theme-2', 'theme-3', 'theme-4', 'theme-5', 'theme-6', 'theme-7', 'theme-8');
     body.classList.add(theme);
     currentTheme = theme;
     return true;
@@ -199,6 +205,8 @@ function rebuildMainForTheme(theme) {
         main.innerHTML = panelScaffold('t6');
     } else if (theme === 'theme-7') {
         main.innerHTML = panelScaffold('t7');
+    } else if (theme === 'theme-8') {
+        main.innerHTML = theme8Panel('t8-collectors', 'Сборщики') + theme8Panel('t8-drivers', 'Водители');
     }
 }
 
@@ -343,7 +351,7 @@ function fetchData() {
             var rows = results[0];
             var settingsState = results[1];
             var themeName = results[2];
-            var theme = themeFromName(themeName);
+            var theme = themeFromUrl() || themeFromName(themeName);
 
             if (applyTheme(theme)) rebuildMainForTheme(theme);
 
@@ -386,6 +394,9 @@ function fetchData() {
             } else if (theme === 'theme-7') {
                 renderTheme7('t7-collectors', collectors);
                 renderTheme7('t7-drivers', drivers);
+            } else if (theme === 'theme-8') {
+                renderTheme8('t8-collectors', collectors);
+                renderTheme8('t8-drivers', drivers);
             } else {
                 renderTable('table-collectors', collectors);
                 renderTable('table-drivers', drivers);
@@ -394,9 +405,11 @@ function fetchData() {
             renderSettingsWarning(missingSettings);
             updateDate();
             document.body.classList.add('rendered');
+            document.body.classList.remove('offline');
         })
         .catch(function(err) {
             console.error('Fetch error:', err);
+            document.body.classList.add('offline');
             var errRow = '<tr class="error-row"><td colspan="8">Ошибка: ' + escapeHTML(err.message) + '</td></tr>';
             var collBody = document.querySelector('#table-collectors tbody');
             var drivBody = document.querySelector('#table-drivers tbody');
@@ -808,6 +821,145 @@ function renderTheme7(panelId, people) {
     }).join('');
 
     setHTML(ctx.body, '<div class="t7-bento">' + hero + '<div class="t7-tiles">' + tiles + '</div></div>');
+}
+
+// --- THEME 8: линия плана ---------------------------------------------------
+// Шкала полос общая для всей панели: от 0 до лучшего результата, поэтому 289% и 102%
+// выглядят по-разному, а красная линия плана (100%) проходит через все строки.
+// Строки живут между обновлениями: полосы и цифры доезжают до новых значений,
+// а не пересоздаются (иначе ТВ мигает).
+function theme8Panel(id, title) {
+    return '<section class="t8-panel" id="' + id + '">' +
+        '<div class="t8-head"><h2>' + title + '</h2><span class="t8-count"></span><span class="t8-total"></span></div>' +
+        '<div class="t8-body"></div></section>';
+}
+
+function plural(n, one, few, many) {
+    var d = Math.abs(n) % 100;
+    if (d > 10 && d < 20) return many;
+    d = d % 10;
+    return d === 1 ? one : (d > 1 && d < 5) ? few : many;
+}
+
+// «Taranu Tudor (Sofer)» → «Taranu Tudor»: должность и так написана в заголовке панели.
+function shortName(name) {
+    return name.replace(/\s+\(?sofer\)?\s*$/i, '');
+}
+
+function animateNumber(el, to, format) {
+    var from = el.__value || 0;
+    if (el.__target === to) return;
+    el.__target = to;
+    var DURATION = 1100;
+    var start = null;
+    function finish() {
+        if (el.__target !== to) return;
+        el.__value = to;
+        el.textContent = format(to);
+    }
+    function step(ts) {
+        if (el.__target !== to || el.__value === to) return;
+        if (start === null) start = ts;
+        var t = Math.min((ts - start) / DURATION, 1);
+        if (t >= 1) { finish(); return; }
+        el.textContent = format(Math.round(from + (to - from) * (1 - Math.pow(1 - t, 3))));
+        requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+    setTimeout(finish, DURATION + 200); // если вкладка в фоне и кадры не идут
+}
+
+function theme8CreateRow() {
+    var row = document.createElement('div');
+    row.innerHTML =
+        '<div class="t8-rk"></div>' +
+        '<div class="t8-who"><div class="t8-nm"></div><div class="t8-meta"></div></div>' +
+        '<div class="t8-track"><div class="t8-fill"></div></div>' +
+        '<div class="t8-pct"></div>';
+    return row;
+}
+
+function renderTheme8(panelId, people) {
+    var panel = document.getElementById(panelId);
+    if (!panel) return;
+    var total = panel.querySelector('.t8-total');
+    var ctx = prepPeople(panel, 't8', people);
+    if (!ctx) { total.textContent = ''; return; }
+
+    var list = ctx.body.querySelector('.t8-list');
+    if (!list) {
+        ctx.body.__html = null;
+        ctx.body.innerHTML =
+            '<div class="t8-grid t8-axis"><div class="t8-scale"><span class="t8-plan"></span></div></div>' +
+            '<div class="t8-list"><div class="t8-grid t8-overlay"><div class="t8-scale"><i class="t8-line"></i></div></div></div>';
+        list = ctx.body.querySelector('.t8-list');
+        list.__rows = {};
+    }
+
+    var sumQty = 0, sumOrders = 0, samePlan = true, wide = false;
+    ctx.list.forEach(function(p) {
+        sumQty += p.factQty;
+        sumOrders += p.factOrders;
+        if (p.hidePlan || p.planQty !== ctx.list[0].planQty) samePlan = false;
+        if (p.assemblyErrors > 0 || (p.showProducts && p.productCount !== '')) wide = true;
+    });
+    total.innerHTML = '<b>' + formatNumber(sumQty) + '</b> ед. <b>' + formatNumber(sumOrders) + '</b> ' +
+        plural(sumOrders, 'заявка', 'заявки', 'заявок');
+
+    var max = Math.max(110, ctx.list[0]._pct);
+    var planX = (100 / max * 100).toFixed(2) + '%';
+    var planLabel = ctx.body.querySelector('.t8-plan');
+    planLabel.textContent = samePlan && ctx.list[0].planQty > 0 ? 'план ' + formatNumber(ctx.list[0].planQty) : 'план 100%';
+    planLabel.style.left = planX;
+    ctx.body.querySelector('.t8-line').style.left = planX;
+    list.style.setProperty('--plan', planX);
+    // Ошибкам и наименованиям нужно место под именем: колонка шире, полоса короче.
+    ctx.body.className = 't8-body' + (wide ? ' t8-wide' : '');
+    list.style.setProperty('--k', Math.max(0.5, Math.min(wide ? 1 : 1.12, 10 / ctx.list.length)).toFixed(3));
+
+    var rows = list.__rows, seen = {}, oldTop = {};
+    Object.keys(rows).forEach(function(key) { oldTop[key] = rows[key].offsetTop; });
+
+    ctx.list.forEach(function(p, i) {
+        var row = rows[p.key];
+        if (!row) row = rows[p.key] = theme8CreateRow();
+        seen[p.key] = true;
+        if (list.children[i] !== row) list.insertBefore(row, list.children[i] || null);
+
+        row.className = 't8-grid t8-row t8-' + p._st + (i === 0 ? ' t8-first' : '');
+        row.querySelector('.t8-rk').textContent = i + 1;
+        row.querySelector('.t8-nm').textContent = shortName(p.name);
+
+        var meta = '<span><b>' + formatNumber(p.factQty) + '</b> ед.</span><span><b>' + formatNumber(p.factOrders) + '</b> ' +
+            plural(p.factOrders, 'заявка', 'заявки', 'заявок') + '</span>';
+        if (p.showProducts && p.productCount !== '') meta += '<span><b>' + formatNumber(Number(p.productCount)) + '</b> наим.</span>';
+        if (p.assemblyErrors > 0) {
+            meta += '<span class="t8-err"><b>' + formatNumber(p.assemblyErrors) + '</b> ' + plural(p.assemblyErrors, 'ошибка', 'ошибки', 'ошибок') + '</span>';
+        }
+        setHTML(row.querySelector('.t8-meta'), meta);
+
+        var fill = row.querySelector('.t8-fill');
+        window.getComputedStyle(fill).clipPath; // зафиксировать прежнюю длину, чтобы полоса поехала от неё
+        fill.style.setProperty('--hide', (100 - p._pct / max * 100).toFixed(2) + '%');
+        fill.style.setProperty('--delay', (i * 0.45).toFixed(2) + 's');
+
+        var pct = row.querySelector('.t8-pct');
+        if (p.planQty > 0) animateNumber(pct, p._pct, function(n) { return n + '%'; });
+        else { pct.__target = null; pct.__value = 0; pct.textContent = '—'; }
+    });
+
+    Object.keys(rows).forEach(function(key) {
+        if (!seen[key]) { list.removeChild(rows[key]); delete rows[key]; }
+    });
+
+    // Кто поднялся или опустился, плавно переезжает на новое место.
+    Object.keys(rows).forEach(function(key) {
+        var shift = key in oldTop ? oldTop[key] - rows[key].offsetTop : 0;
+        if (Math.abs(shift) > 2 && rows[key].animate) {
+            rows[key].animate([{ transform: 'translateY(' + shift + 'px)' }, { transform: 'none' }],
+                { duration: 900, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        }
+    });
 }
 
 function escapeHTML(str) {

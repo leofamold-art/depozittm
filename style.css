@@ -1092,7 +1092,163 @@ body.theme-7 .t7-empty { padding: 40px; text-align: center; color: var(--t7-mute
 
 
 /* После первой отрисовки анимации появления отключаем: на ТВ экран обновляется раз в минуту, и они выглядят как мигание. */
-body.rendered *, body.rendered *::before, body.rendered *::after { animation: none !important; }
+/* Тему 8 не трогаем: её строки не пересоздаются, поэтому блик на полосах не мигает. */
+body.rendered:not(.theme-8) *, body.rendered:not(.theme-8) *::before, body.rendered:not(.theme-8) *::after { animation: none !important; }
 
 /* Левый угол ТВ частично закрыт наклейкой — сдвигаем заголовок вправо, чтобы были видны все буквы. */
 body header { padding-left: max(40px, 11vw); }
+
+/* ==========================================================================
+   THEME 8 — Линия плана (светлая, фирменные цвета TELEMARKET)
+   Все размеры в --u = 1px на экране 1920x1080, поэтому на любом ТВ вид одинаковый.
+   ========================================================================== */
+body.theme-8 {
+    --u: min(calc(100vw / 1920), calc(100vh / 1080));
+    --t8-ink: #15171c; --t8-muted: #59606e; --t8-line: #e2e5ea; --t8-track: #e9ecf0;
+    --t8-brand: #d40019;
+    background: #eef0f3; color: var(--t8-ink);
+    font-family: 'Segoe UI Variable Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+body.theme-8 header {
+    background: #fff; box-shadow: none;
+    border-bottom: calc(var(--u) * 5) solid var(--t8-brand);
+    padding-top: calc(var(--u) * 16); padding-bottom: calc(var(--u) * 16);
+    padding-right: calc(var(--u) * 32);
+}
+body.theme-8 .header-left { gap: calc(var(--u) * 32); }
+/* Логотип: в файле вокруг знака прозрачные поля, показываем только сам знак (794x180 из 1001x608). */
+body.theme-8 .header-left::before {
+    content: ''; flex-shrink: 0; --s: calc(var(--u) * .3);
+    width: calc(var(--s) * 794); height: calc(var(--s) * 180);
+    background: url(telemarket-logo.png) no-repeat calc(var(--s) * -103) calc(var(--s) * -214);
+    background-size: calc(var(--s) * 1001) auto;
+}
+body.theme-8 header h1 {
+    font-size: calc(var(--u) * 34); font-weight: 700; letter-spacing: 0; color: var(--t8-ink);
+    text-shadow: none; text-transform: lowercase; white-space: nowrap;
+}
+body.theme-8 header h1::first-letter { text-transform: uppercase; }
+body.theme-8 .header-info { font-size: calc(var(--u) * 24); gap: calc(var(--u) * 24); color: var(--t8-muted); white-space: nowrap; }
+body.theme-8 .settings-btn {
+    background: none; border: 1px solid #c9ced6; color: var(--t8-muted);
+    font: inherit; font-size: calc(var(--u) * 20);
+    padding: calc(var(--u) * 7) calc(var(--u) * 18); border-radius: calc(var(--u) * 8);
+}
+body.theme-8 .settings-btn:hover { background: var(--t8-ink); border-color: var(--t8-ink); color: #fff; }
+body.theme-8 .settings-btn:focus-visible { outline: 3px solid var(--t8-brand); outline-offset: 2px; }
+body.theme-8.offline .header-info::before {
+    content: 'Нет связи, цифры старые'; color: #fff; background: var(--t8-brand);
+    padding: calc(var(--u) * 6) calc(var(--u) * 16); border-radius: calc(var(--u) * 8); font-weight: 600;
+}
+body.theme-8 .settings-warning {
+    background: #ffd977; border: 0; color: #3d2c00;
+    font-size: calc(var(--u) * 22); padding: calc(var(--u) * 9) calc(var(--u) * 32);
+}
+body.theme-8 .settings-warning strong { color: inherit; }
+
+body.theme-8 main {
+    background: none; gap: calc(var(--u) * 24);
+    padding: calc(var(--u) * 24) calc(var(--u) * 32) calc(var(--u) * 28);
+}
+body.theme-8 .t8-panel {
+    flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column;
+    background: #fff; border-radius: calc(var(--u) * 14); overflow: hidden;
+}
+body.theme-8 .t8-head {
+    display: flex; align-items: baseline; gap: calc(var(--u) * 16); flex-shrink: 0;
+    padding: calc(var(--u) * 18) calc(var(--u) * 28) 0; color: var(--t8-muted); font-size: calc(var(--u) * 24);
+    white-space: nowrap;
+}
+body.theme-8 .t8-head h2 { font-size: calc(var(--u) * 40); font-weight: 700; line-height: 1.15; color: var(--t8-ink); }
+body.theme-8 .t8-total { margin-left: auto; }
+body.theme-8 .t8-total b { color: var(--t8-ink); font-weight: 700; }
+body.theme-8 .t8-total b + b, body.theme-8 .t8-total b:last-of-type { margin-left: calc(var(--u) * 12); }
+body.theme-8 .t8-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* Одна сетка для шкалы, линии плана и строк: линия всегда совпадает с полосами. */
+body.theme-8 .t8-grid {
+    display: grid; align-items: center; column-gap: calc(var(--u) * 18);
+    grid-template-columns: calc(var(--u) * 44) calc(var(--u) * 304) 1fr calc(var(--u) * 132);
+    padding: 0 calc(var(--u) * 28);
+}
+body.theme-8 .t8-wide .t8-grid { grid-template-columns: calc(var(--u) * 44) calc(var(--u) * 466) 1fr calc(var(--u) * 132); }
+body.theme-8 .t8-scale { grid-column: 3; position: relative; height: 100%; }
+body.theme-8 .t8-axis { height: calc(var(--u) * 34); flex-shrink: 0; }
+body.theme-8 .t8-plan {
+    position: absolute; bottom: calc(var(--u) * 4); transform: translateX(-50%); white-space: nowrap;
+    font-size: calc(var(--u) * 21); line-height: 1.1; font-weight: 600; color: var(--t8-brand);
+    transition: left 1.1s cubic-bezier(.2,.8,.2,1);
+}
+body.theme-8 .t8-list { --k: 1; flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+body.theme-8 .t8-overlay { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; z-index: 2; }
+body.theme-8 .t8-line {
+    position: absolute; top: 0; bottom: 0; width: calc(var(--u) * 4); margin-left: calc(var(--u) * -2);
+    background: var(--t8-brand); transition: left 1.1s cubic-bezier(.2,.8,.2,1);
+}
+
+body.theme-8 .t8-row { flex: 1 1 0; min-height: 0; border-top: 1px solid var(--t8-line); background: #fff; }
+body.theme-8 .t8-rk { font-size: calc(var(--u) * 34 * var(--k)); font-weight: 700; color: var(--t8-muted); font-variant-numeric: tabular-nums; }
+body.theme-8 .t8-who { min-width: 0; }
+body.theme-8 .t8-nm {
+    font-size: calc(var(--u) * 31 * var(--k)); font-weight: 700; line-height: 1.2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+body.theme-8 .t8-meta {
+    display: flex; gap: calc(var(--u) * 14); white-space: nowrap; line-height: 1.3;
+    font-size: calc(var(--u) * 22 * var(--k)); color: var(--t8-muted); font-variant-numeric: tabular-nums;
+}
+body.theme-8 .t8-meta b { font-weight: 600; color: var(--t8-ink); }
+body.theme-8 .t8-meta .t8-err, body.theme-8 .t8-meta .t8-err b { color: #b93a0a; }
+body.theme-8 .t8-track {
+    height: calc(var(--u) * 34 * var(--k)); background: var(--t8-track);
+    border-radius: calc(var(--u) * 6); overflow: hidden;
+}
+/* Полоса закрашена на всю шкалу (до плана цвет статуса, дальше темнее) и обрезана по результату:
+   граница цвета всегда ровно под линией плана, даже пока полоса едет. */
+body.theme-8 .t8-fill {
+    position: relative; overflow: hidden; height: 100%;
+    background: linear-gradient(90deg, var(--c) var(--plan, 100%), var(--over) var(--plan, 100%));
+    clip-path: inset(0 var(--hide, 100%) 0 0 round calc(var(--u) * 6));
+    transition: clip-path 1.1s cubic-bezier(.2,.8,.2,1);
+}
+body.theme-8 .t8-fill::after {
+    content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 100%;
+    background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.38) 50%, transparent 65%);
+    transform: translateX(-100%); animation: t8-sheen 7s ease-in-out var(--delay, 0s) infinite;
+}
+@keyframes t8-sheen { 0% { transform: translateX(-100%); } 28%, 100% { transform: translateX(100%); } }
+body.theme-8 .t8-pct {
+    font-size: calc(var(--u) * 48 * var(--k)); font-weight: 700; line-height: 1; text-align: right;
+    letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--t);
+}
+body.theme-8 .t8-ok   { --c: #129a63; --over: #0a6b44; --t: #0a7349; }
+body.theme-8 .t8-good { --c: #7fb53a; --over: #7fb53a; --t: #4d7a17; }
+body.theme-8 .t8-warn { --c: #f2a516; --over: #f2a516; --t: #996300; }
+body.theme-8 .t8-bad  { --c: #e2571c; --over: #e2571c; --t: #b93a0a; }
+
+body.theme-8 .t8-first { background: var(--t8-ink); border-top-color: var(--t8-ink); color: #fff; }
+body.theme-8 .t8-first .t8-rk, body.theme-8 .t8-first .t8-pct, body.theme-8 .t8-first .t8-meta b { color: #fff; }
+body.theme-8 .t8-first .t8-meta { color: #b9bfca; }
+body.theme-8 .t8-first .t8-meta .t8-err, body.theme-8 .t8-first .t8-meta .t8-err b { color: #ff9a6b; }
+body.theme-8 .t8-first .t8-track { background: #343842; }
+body.theme-8 .t8-first + .t8-row { border-top-color: transparent; }
+body.theme-8 .t8-empty { padding: calc(var(--u) * 48); text-align: center; color: var(--t8-muted); font-size: calc(var(--u) * 28); }
+
+@media (max-width: 900px) {
+    body.theme-8 { --u: .74px; height: auto; min-height: 100vh; overflow: auto; }
+    body.theme-8 header { padding: 12px 16px; flex-wrap: wrap; gap: 8px 16px; }
+    body.theme-8 .header-left { flex-wrap: wrap; gap: 6px 16px; }
+    body.theme-8 .settings-warning { padding: 8px 16px; }
+    body.theme-8 main { flex-direction: column; padding: 12px; gap: 12px; }
+    body.theme-8 .t8-panel { flex: none; }
+    body.theme-8 .t8-head { padding: 14px 16px 10px; flex-wrap: wrap; gap: 0 10px; }
+    body.theme-8 .t8-axis, body.theme-8 .t8-overlay { display: none; }
+    body.theme-8 .t8-list { --k: 1 !important; }
+    body.theme-8 .t8-grid, body.theme-8 .t8-wide .t8-grid { grid-template-columns: 26px 1fr auto; padding: 10px 16px; row-gap: 6px; }
+    body.theme-8 .t8-row { flex: none; }
+    body.theme-8 .t8-pct { grid-column: 3; grid-row: 1; }
+    body.theme-8 .t8-track { grid-column: 2 / 4; grid-row: 2; height: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    body.theme-8 *, body.theme-8 *::after { animation: none !important; transition: none !important; }
+}
