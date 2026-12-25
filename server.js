@@ -13,6 +13,8 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 // На Vercel файл подключается как модуль, локально запускается напрямую.
 const ON_VERCEL = Boolean(process.env.VERCEL) || require.main !== module;
 const IP_ALLOWLIST = parseIpAllowlist(readAllowedIps(process.env));
+// Только иконка открыта всем: её забирает Vercel для списка проектов. Остальное — по IP.
+const ICON = '/fruit_vegetable_pumpkin_1812.png';
 const MIME = {
     '.html': 'text/html',
     '.css': 'text/css',
@@ -250,6 +252,7 @@ function getForbiddenPageHtml(clientIp) {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Доступ запрещён</title>
+  <link rel="icon" type="image/png" href="${ICON}" />
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #0d1520; color: #e0e6ed; }
@@ -352,7 +355,19 @@ function resolveRequestPath(req) {
     return resolved;
 }
 
+function isIconRequest(req) {
+    return (req.method === 'GET' || req.method === 'HEAD') && [ICON, '/favicon.ico'].includes((req.url || '').split('?')[0]);
+}
+
 function handler(req, res) {
+    if (isIconRequest(req)) {
+        const icon = fs.readFileSync(path.join(__dirname, ICON));
+        setSecurityHeaders(res);
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': icon.length, 'Cache-Control': 'no-store' });
+        res.end(req.method === 'HEAD' ? undefined : icon);
+        return;
+    }
+
     const clientIp = getClientIp(req);
     if (!isIpAllowed(clientIp)) {
         setSecurityHeaders(res);
