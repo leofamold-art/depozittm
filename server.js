@@ -355,6 +355,10 @@ function resolveRequestPath(req) {
     return resolved;
 }
 
+// После выкладки Vercel открывает главную на своём адресе *.vercel.app и берёт иконку только при коде 200.
+// Поэтому там та же заглушка «Доступ запрещён», но с кодом 200. Данных в ней нет.
+const deniedCode = (req) => (req.method === 'GET' && (req.url || '').split('?')[0] === '/' && /\.vercel\.app$/i.test(String(req.headers.host || '')) ? 200 : 403);
+
 function isIconRequest(req) {
     return (req.method === 'GET' || req.method === 'HEAD') && [ICON, '/favicon.ico'].includes((req.url || '').split('?')[0]);
 }
@@ -371,7 +375,7 @@ function handler(req, res) {
     const clientIp = getClientIp(req);
     if (!isIpAllowed(clientIp)) {
         setSecurityHeaders(res);
-        res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.writeHead(deniedCode(req), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(getForbiddenPageHtml(clientIp));
         return;
     }
